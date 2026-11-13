@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Intandem Government Contracting Resource Center — Official MCP Server (Stdio Transport)
+ * Intandem Government Contracting Resource Center & Live Workspace Bridge — Official MCP Server (v1.5.0)
  *
  * Supports:
- * 1. Local in-memory execution (when run inside the repository via `jiti` or bundled build).
- * 2. Zero-dependency remote bridge to `https://www.getintandem.io/api/mcp` when installed standalone via `npx -y @intandem/govcon-mcp`.
+ * 1. Instant 0ms local execution of all 6 GovCon statutory reference tools (NAICS, PSC, NIGP, 50-state/city portals, SBA set-asides, FAR playbooks, glossary).
+ * 2. Authenticated InTandem Platform Tenant Workspace bridge (9 live tools: matched opportunities, Recompete Radar & award benchmarks, solicitation briefs, pipeline/tasks, Bid Workspaces, SBA teaming partners) when `INTANDEM_API_KEY=itd_pat_...` (or `--api-key`) is configured!
+ * 3. Remote Streamable HTTP OAuth 2.1 endpoint at `https://contracts.getintandem.io/mcp` (Google, Microsoft, or Email browser sign-in).
  *
  * Protocol: JSON-RPC 2.0 over newline-delimited stdin/stdout (Model Context Protocol).
  */
@@ -17,17 +18,41 @@ import { gunzipSync } from 'node:zlib';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
+const VERSION = '1.5.0';
 const REMOTE_MCP_ENDPOINT =
   process.env.INTANDEM_MCP_URL || 'https://www.getintandem.io/api/mcp';
+const PLATFORM_MCP_ENDPOINT =
+  process.env.INTANDEM_PLATFORM_MCP_URL || 'https://contracts.getintandem.io/mcp';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const bundledCoreGzPath = path.resolve(__dirname, './core.gz');
 const localCorePath = path.resolve(__dirname, '../src/mcp/govconMcpCore.ts');
 
-let localHandler = null;
+const args = process.argv.slice(2);
 
-async function getLocalHandler() {
-  if (localHandler !== null) return localHandler;
+function readCliFlagValue(flagName) {
+  const idx = args.indexOf(flagName);
+  if (idx !== -1 && idx + 1 < args.length && !args[idx + 1].startsWith('-')) {
+    return args[idx + 1].trim();
+  }
+  const eq = args.find((a) => a.startsWith(`${flagName}=`));
+  if (eq) {
+    return eq.slice(flagName.length + 1).trim();
+  }
+  return '';
+}
+
+const configuredAuthToken = (
+  readCliFlagValue('--api-key') ||
+  process.env.INTANDEM_API_KEY ||
+  process.env.INTANDEM_PAT ||
+  ''
+).trim();
+
+let localCoreExports = null;
+
+async function getLocalCore() {
+  if (localCoreExports !== null) return localCoreExports;
   if (existsSync(bundledCoreGzPath)) {
     try {
       const code = gunzipSync(readFileSync(bundledCoreGzPath)).toString('utf8');
@@ -38,9 +63,13 @@ async function getLocalHandler() {
         { filename: 'mcp-core.cjs' }
       );
       fn(mod.exports, req, mod);
-      if (mod.exports && typeof mod.exports.handleMcpJsonRpc === 'function') {
-        localHandler = mod.exports.handleMcpJsonRpc;
-        return localHandler;
+      if (
+        mod.exports &&
+        (typeof mod.exports.handleMcpJsonRpcAsync === 'function' ||
+          typeof mod.exports.handleMcpJsonRpc === 'function')
+      ) {
+        localCoreExports = mod.exports;
+        return localCoreExports;
       }
     } catch {
       // Fallback below
@@ -51,16 +80,27 @@ async function getLocalHandler() {
       const { createJiti } = await import('jiti');
       const jiti = createJiti(path.resolve(__dirname, '..'));
       const coreMod = jiti('./src/mcp/govconMcpCore.ts');
-      if (coreMod && typeof coreMod.handleMcpJsonRpc === 'function') {
-        localHandler = coreMod.handleMcpJsonRpc;
-        return localHandler;
+      if (
+        coreMod &&
+        (typeof coreMod.handleMcpJsonRpcAsync === 'function' ||
+          typeof coreMod.handleMcpJsonRpc === 'function')
+      ) {
+        localCoreExports = coreMod;
+        return localCoreExports;
       }
     } catch {
       // Fallback to remote HTTP endpoint if jiti isn't available
     }
   }
-  localHandler = false;
+  localCoreExports = false;
   return false;
+}
+
+async function executeLocalRpc(core, payload, opts) {
+  if (typeof core.handleMcpJsonRpcAsync === 'function') {
+    return await core.handleMcpJsonRpcAsync(payload, opts);
+  }
+  return core.handleMcpJsonRpc(payload, opts);
 }
 
 async function processRpcMessage(rawLine) {
@@ -81,9 +121,12 @@ async function processRpcMessage(rawLine) {
     return;
   }
 
-  const handler = await getLocalHandler();
-  if (handler) {
-    const response = handler(parsed);
+  const core = await getLocalCore();
+  if (core) {
+    const response = await executeLocalRpc(core, parsed, {
+      authToken: configuredAuthToken || undefined,
+      platformMcpUrl: PLATFORM_MCP_ENDPOINT,
+    });
     if (response !== null && response !== undefined) {
       process.stdout.write(JSON.stringify(response) + '\n');
     }
@@ -92,13 +135,17 @@ async function processRpcMessage(rawLine) {
 
   // Remote fallback via https://www.getintandem.io/api/mcp
   try {
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'User-Agent': `@intandem/govcon-mcp/${VERSION}`,
+    };
+    if (configuredAuthToken) {
+      headers.Authorization = `Bearer ${configuredAuthToken}`;
+    }
     const res = await fetch(REMOTE_MCP_ENDPOINT, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'User-Agent': '@intandem/govcon-mcp/1.3.0',
-      },
+      headers,
       body: JSON.stringify(parsed),
     });
 
@@ -108,7 +155,6 @@ async function processRpcMessage(rawLine) {
 
     const text = await res.text();
     if (text && text.trim()) {
-      // Ensure single-line JSON output per MCP stdio spec
       const json = JSON.parse(text);
       process.stdout.write(JSON.stringify(json) + '\n');
     }
@@ -128,10 +174,9 @@ async function processRpcMessage(rawLine) {
   }
 }
 
-// CLI flag support (--help / --version / --test / mcp add)
-const args = process.argv.slice(2);
+// CLI flag support (--help / --version / --self-test / mcp add)
 if (args.includes('--version') || args.includes('-v')) {
-  console.log('1.2.0');
+  console.log(VERSION);
   process.exit(0);
 }
 
@@ -144,9 +189,14 @@ if (
   const home = os.homedir();
   const isWin = process.platform === 'win32';
   const isMac = process.platform === 'darwin';
+  const useRemoteOAuth = args.includes('--remote') || args.includes('--oauth');
 
   const claudeDesktopPath = isWin
-    ? path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'Claude', 'claude_desktop_config.json')
+    ? path.join(
+        process.env.APPDATA || path.join(home, 'AppData', 'Roaming'),
+        'Claude',
+        'claude_desktop_config.json'
+      )
     : isMac
       ? path.join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')
       : path.join(home, '.config', 'Claude', 'claude_desktop_config.json');
@@ -170,6 +220,13 @@ if (
   const serverEntry = {
     command: 'npx',
     args: ['-y', '@intandem/govcon-mcp'],
+    ...(configuredAuthToken
+      ? {
+          env: {
+            INTANDEM_API_KEY: configuredAuthToken,
+          },
+        }
+      : {}),
   };
 
   const configured = [];
@@ -184,6 +241,11 @@ if (
       const current = existsSync(t.file) ? JSON.parse(readFileSync(t.file, 'utf8') || '{}') : {};
       current.mcpServers = current.mcpServers || {};
       current.mcpServers['intandem-govcon'] = serverEntry;
+      if (useRemoteOAuth) {
+        current.mcpServers['intandem-workspace'] = {
+          url: PLATFORM_MCP_ENDPOINT,
+        };
+      }
       writeFileSync(t.file, JSON.stringify(current, null, 2) + '\n', 'utf8');
       configured.push(`${t.name} (${t.file})`);
     } catch {
@@ -200,6 +262,11 @@ if (
       : {};
     current.mcpServers = current.mcpServers || {};
     current.mcpServers['intandem-govcon'] = serverEntry;
+    if (useRemoteOAuth) {
+      current.mcpServers['intandem-workspace'] = {
+        url: PLATFORM_MCP_ENDPOINT,
+      };
+    }
     writeFileSync(fallbackCursor, JSON.stringify(current, null, 2) + '\n', 'utf8');
     configured.push(`Cursor (${fallbackCursor})`);
   }
@@ -208,65 +275,103 @@ if (
   for (const item of configured) {
     console.log(`  • ${item}`);
   }
-  console.log('\nRestart your AI agent / IDE to access all 1,460+ FAR, SBA, NAICS, PSC, NIGP & SLED resources.');
+  if (configuredAuthToken) {
+    console.log('\n✓ Authenticated Workspace Mode enabled (15 tools: 6 FAR/SBA reference + 9 live workspace tools).');
+  } else if (useRemoteOAuth) {
+    console.log(`\n✓ Added Remote OAuth 2.1 Workspace Server (${PLATFORM_MCP_ENDPOINT}) for browser Google/Microsoft/Email sign-in.`);
+  } else {
+    console.log('\nTip: For live company opportunities, Recompete Radar & Bid Workspaces:');
+    console.log(`  • Remote OAuth 2.1 (Google/Microsoft/Email): add ${PLATFORM_MCP_ENDPOINT}`);
+    console.log('  • Or pass --api-key itd_pat_... (from https://contracts.getintandem.io/settings)');
+  }
+  console.log('\nRestart your AI agent / IDE to load the updated MCP tools.');
   console.log('Documentation: https://www.getintandem.io/government-contracting-resources\n');
   process.exit(0);
 }
 
 if (args.includes('--help') || args.includes('-h')) {
   console.error(`
-Intandem Government Contracting Resource Center — MCP Server (v1.2.0)
+Intandem Government Contracting Resource Center & Live Workspace — MCP Server (v${VERSION})
 https://www.getintandem.io/government-contracting-resources
 
 Usage:
-  npx @intandem/govcon-mcp mcp add        Auto-configure Claude, Cursor & Windsurf
-  npx -y @intandem/govcon-mcp             Start MCP server over stdio
-  node mcp-server/index.mjs --self-test   Run automated JSON-RPC self-test
+  npx @intandem/govcon-mcp mcp add                     Auto-configure Claude, Cursor, Windsurf & Antigravity
+  npx @intandem/govcon-mcp mcp add --remote            Also register Remote OAuth 2.1 Workspace MCP
+  npx @intandem/govcon-mcp mcp add --api-key <pat>     Configure with Personal Access Token (all 15 tools)
+  npx -y @intandem/govcon-mcp                          Start MCP server over stdio
+  node mcp-server/index.mjs --self-test                Run automated JSON-RPC self-test
 
-Remote Streamable HTTP Endpoint:
-  https://www.getintandem.io/api/mcp
+Environment Variables:
+  INTANDEM_API_KEY=itd_pat_...                         Unlocks 9 live tenant workspace tools over stdio
+
+Remote Streamable HTTP Endpoints:
+  Public Reference (No Auth):         https://www.getintandem.io/api/mcp
+  Live Company Workspace (OAuth 2.1): https://contracts.getintandem.io/mcp
 `);
   process.exit(0);
 }
 
 if (args.includes('--self-test')) {
   (async () => {
-    const handler = await getLocalHandler();
-    if (!handler) {
+    const core = await getLocalCore();
+    if (!core) {
       console.error('Local handler not found for self-test.');
       process.exit(1);
     }
-    const initRes = handler({
+    const initRes = await executeLocalRpc(core, {
       jsonrpc: '2.0',
       id: 1,
       method: 'initialize',
-      params: { protocolVersion: '2024-11-05', clientInfo: { name: 'self-test', version: '1.0' } },
+      params: { protocolVersion: '2025-06-18', clientInfo: { name: 'self-test', version: '1.0' } },
     });
-    const toolsRes = handler({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-    const callNaics = handler({
-      jsonrpc: '2.0',
-      id: 3,
-      method: 'tools/call',
-      params: { name: 'lookup_commodity_codes', arguments: { code: '541512' } },
-    });
-    const callPortal = handler({
+    const toolsPublic = await executeLocalRpc(core, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    const toolsAuth = await executeLocalRpc(
+      core,
+      { jsonrpc: '2.0', id: 3, method: 'tools/list' },
+      { authToken: 'itd_pat_selftest_preview' }
+    );
+    const unauthTenantCall = await executeLocalRpc(core, {
       jsonrpc: '2.0',
       id: 4,
       method: 'tools/call',
-      params: { name: 'find_procurement_portals', arguments: { state: 'Texas' } },
+      params: { name: 'get_company_profile', arguments: {} },
     });
-    const callSetAside = handler({
+    const callNaics = await executeLocalRpc(core, {
       jsonrpc: '2.0',
       id: 5,
       method: 'tools/call',
+      params: { name: 'lookup_commodity_codes', arguments: { code: '541512' } },
+    });
+    const callPortal = await executeLocalRpc(core, {
+      jsonrpc: '2.0',
+      id: 6,
+      method: 'tools/call',
+      params: { name: 'find_procurement_portals', arguments: { state: 'Texas' } },
+    });
+    const callSetAside = await executeLocalRpc(core, {
+      jsonrpc: '2.0',
+      id: 7,
+      method: 'tools/call',
       params: { name: 'check_set_aside_program', arguments: { program: 'sdvosb' } },
     });
+
+    const publicCount = toolsPublic.result.tools.length;
+    const authCount = toolsAuth.result.tools.length;
+    const unauthTenantJson = JSON.parse(unauthTenantCall.result.content[0].text);
+    if (publicCount !== 6 || authCount !== 15 || unauthTenantJson.error !== 'authentication_required') {
+      console.error('Self-test assertion failed:', { publicCount, authCount, unauthTenantJson });
+      process.exit(1);
+    }
+
     console.log(
       JSON.stringify(
         {
           selfTest: 'PASSED',
           serverName: initRes.result.serverInfo.name,
-          toolsCount: toolsRes.result.tools.length,
+          serverVersion: initRes.result.serverInfo.version,
+          publicToolsCount: publicCount,
+          authenticatedToolsCount: authCount,
+          unauthTenantGuard: unauthTenantJson.error,
           sampleNaicsCitation: JSON.parse(callNaics.result.content[0].text).naics_detail
             .citation_markdown,
           samplePortalCitation: JSON.parse(callPortal.result.content[0].text).state_portal
@@ -289,4 +394,3 @@ if (args.includes('--self-test')) {
     void processRpcMessage(line);
   });
 }
-

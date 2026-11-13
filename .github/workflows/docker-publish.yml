@@ -33,7 +33,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/steve-in-tandem/govcon-mcp:latest
-            ghcr.io/steve-in-tandem/govcon-mcp:1.3.2
+            ghcr.io/steve-in-tandem/govcon-mcp:1.5.0
 
       - name: Log in to Docker Hub (if secrets configured)
         if: env.HAS_DOCKERHUB == 'true'
@@ -50,7 +50,7 @@ jobs:
           push: true
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/govcon-mcp:latest
-            ${{ secrets.DOCKERHUB_USERNAME }}/govcon-mcp:1.3.2
+            ${{ secrets.DOCKERHUB_USERNAME }}/govcon-mcp:1.5.0
 
       - name: Sync Full README.md (with 40+ deep links) to Docker Hub Overview
         if: env.HAS_DOCKERHUB == 'true'

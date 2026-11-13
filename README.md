@@ -23,9 +23,39 @@ Run this in your terminal to automatically add the Intandem GovCon MCP server to
 npx @intandem/govcon-mcp mcp add
 ```
 
-## Option 2: Zero-Install Remote HTTP MCP Endpoint
+## Option 2: Authenticated Live Company Workspace (OAuth 2.1 + Google/Microsoft SSO)
 
-Add the remote Streamable HTTP endpoint directly to your MCP client configuration:
+Connect your AI agent directly to your **InTandem Company Workspace** (matched Federal & SLED opportunities, **Recompete Radar** & USASpending Price-to-Win benchmarks, Tandy solicitation briefs, capture pipeline, **Bid Workspaces**, and SBA teaming partners). Your MCP client will open a browser window to sign in with **Google**, **Microsoft**, or **Email**:
+
+```json
+{
+  "mcpServers": {
+    "intandem-workspace": {
+      "url": "https://contracts.getintandem.io/mcp"
+    }
+  }
+}
+```
+
+Or unlock **all 15 tools** (6 statutory FAR/SBA reference tools + 9 live workspace tools) in local `stdio` mode using a **Personal Access Token (`itd_pat_...`)** generated under **Settings → API & MCP** at `https://contracts.getintandem.io/settings`:
+
+```json
+{
+  "mcpServers": {
+    "intandem-govcon": {
+      "command": "npx",
+      "args": ["-y", "@intandem/govcon-mcp"],
+      "env": {
+        "INTANDEM_API_KEY": "itd_pat_YOUR_PERSONAL_ACCESS_TOKEN"
+      }
+    }
+  }
+}
+```
+
+## Option 3: Public Zero-Auth Remote HTTP Reference Endpoint
+
+Add the free public reference Streamable HTTP endpoint (no account required):
 
 ```json
 {
@@ -37,9 +67,9 @@ Add the remote Streamable HTTP endpoint directly to your MCP client configuratio
 }
 ```
 
-## Option 3: Local Stdio via `npx`
+## Option 4: Local Stdio Reference Server via `npx`
 
-For stdio-based MCP clients (Claude Desktop, Cursor, Windsurf, VS Code):
+For zero-auth offline reference lookups in stdio-based MCP clients (Claude Desktop, Cursor, Windsurf, VS Code):
 
 ```json
 {
@@ -72,7 +102,7 @@ Every tool response includes canonical verification links back to the underlying
 
 ## About Intandem & Author
 
-[Intandem](https://www.getintandem.io) ([About Intandem](https://www.getintandem.io/about)) scans 100,000+ active federal ([SAM.gov](https://www.getintandem.io/contract-intelligence)), 50-state, and 3,000+ local municipal, county, school district, and utility portals daily—matching solicitations to your NAICS/PSC/NIGP codes and SBA certifications, shredding 100-page RFPs with [Tandy AI](https://www.getintandem.io/tandy) inside the [Bid Workspace](https://www.getintandem.io/bid-workspace), and finding compliant SBA [Teaming Partners](https://www.getintandem.io/teaming).
+[Intandem](https://www.getintandem.io) ([About Intandem](https://www.getintandem.io/about)) scans 100,000+ active federal ([SAM.gov](https://www.getintandem.io/contract-intelligence)), 50-state, and 5,000+ local municipal, county, school district, and utility portals daily—matching solicitations to your NAICS/PSC/NIGP codes and SBA certifications, shredding 100-page RFPs with [Tandy AI](https://www.getintandem.io/tandy) inside the [Bid Workspace](https://www.getintandem.io/bid-workspace), and finding compliant SBA [Teaming Partners](https://www.getintandem.io/teaming).
 
 ### Author & Systems Architecture
 
