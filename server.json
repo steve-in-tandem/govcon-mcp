@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.steve-in-tandem/govcon-mcp",
   "title": "Intandem GovCon, Live SLED Bid Discovery & FAR Reference MCP",
-  "description": "Live Federal & SLED opportunity discovery preview, 12,454+ US GovCon codes (NAICS/PSC/NIGP), 50-state & city portals, SBA set-asides & live InTandem workspace bridge",
+  "description": "Live Federal & SLED bid search, NAICS/PSC/NIGP crosswalks, 300+ portals & workspace MCP",
   "version": "1.6.0",
   "websiteUrl": "https://www.getintandem.io/mcp",
   "icons": [
