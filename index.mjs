@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Intandem Government Contracting Resource Center & Live Workspace Bridge — Official MCP Server (v1.5.0)
+ * Intandem Government Contracting Resource Center & Live SLED/Federal Search — Official MCP Server (v1.6.0)
  *
  * Supports:
- * 1. Instant 0ms local execution of all 6 GovCon statutory reference tools (NAICS, PSC, NIGP, 50-state/city portals, SBA set-asides, FAR playbooks, glossary).
- * 2. Authenticated InTandem Platform Tenant Workspace bridge (9 live tools: matched opportunities, Recompete Radar & award benchmarks, solicitation briefs, pipeline/tasks, Bid Workspaces, SBA teaming partners) when `INTANDEM_API_KEY=itd_pat_...` (or `--api-key`) is configured!
- * 3. Remote Streamable HTTP OAuth 2.1 endpoint at `https://contracts.getintandem.io/mcp` (Google, Microsoft, or Email browser sign-in).
+ * 1. Live redacted Federal (SAM.gov) & State/Local (SLED) opportunity discovery preview (`search_opportunities`) mirroring the getintandem.io homepage search widget with automatic NAICS↔PSC↔NIGP cross-walks, portal links, and free no-card unlock URLs.
+ * 2. Instant 0ms local execution of all 6 GovCon statutory reference tools (NAICS, PSC, NIGP, 50-state/city portals, SBA set-asides, FAR playbooks, glossary).
+ * 3. Authenticated InTandem Platform Tenant Workspace bridge (9 live tools: matched opportunities, Recompete Radar & award benchmarks, solicitation briefs, pipeline/tasks, Bid Workspaces, SBA teaming partners) when `INTANDEM_API_KEY=itd_pat_...` (or `--api-key`) is configured!
+ * 4. Remote Streamable HTTP OAuth 2.1 endpoint at `https://contracts.getintandem.io/mcp` (Google, Microsoft, or Email browser sign-in).
  *
  * Protocol: JSON-RPC 2.0 over newline-delimited stdin/stdout (Model Context Protocol).
  */
@@ -18,7 +19,7 @@ import { gunzipSync } from 'node:zlib';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const REMOTE_MCP_ENDPOINT =
   process.env.INTANDEM_MCP_URL || 'https://www.getintandem.io/api/mcp';
 const PLATFORM_MCP_ENDPOINT =
@@ -126,6 +127,7 @@ async function processRpcMessage(rawLine) {
     const response = await executeLocalRpc(core, parsed, {
       authToken: configuredAuthToken || undefined,
       platformMcpUrl: PLATFORM_MCP_ENDPOINT,
+      clientKey: 'stdio-local',
     });
     if (response !== null && response !== undefined) {
       process.stdout.write(JSON.stringify(response) + '\n');
@@ -276,11 +278,12 @@ if (
     console.log(`  • ${item}`);
   }
   if (configuredAuthToken) {
-    console.log('\n✓ Authenticated Workspace Mode enabled (15 tools: 6 FAR/SBA reference + 9 live workspace tools).');
+    console.log('\n✓ Authenticated Workspace Mode enabled (16 tools: 7 live SLED search & FAR/SBA reference tools + 9 authenticated workspace tools).');
   } else if (useRemoteOAuth) {
     console.log(`\n✓ Added Remote OAuth 2.1 Workspace Server (${PLATFORM_MCP_ENDPOINT}) for browser Google/Microsoft/Email sign-in.`);
   } else {
-    console.log('\nTip: For live company opportunities, Recompete Radar & Bid Workspaces:');
+    console.log('\n✓ Free SLED & Federal Opportunity Preview (`search_opportunities`) + 6 FAR/SBA reference tools enabled.');
+    console.log('Tip: For unredacted agency details, RFP attachments, Recompete Radar & Bid Workspaces:');
     console.log(`  • Remote OAuth 2.1 (Google/Microsoft/Email): add ${PLATFORM_MCP_ENDPOINT}`);
     console.log('  • Or pass --api-key itd_pat_... (from https://contracts.getintandem.io/settings)');
   }
@@ -291,22 +294,22 @@ if (
 
 if (args.includes('--help') || args.includes('-h')) {
   console.error(`
-Intandem Government Contracting Resource Center & Live Workspace — MCP Server (v${VERSION})
+Intandem Government Contracting Resource Center & Live SLED Search — MCP Server (v${VERSION})
 https://www.getintandem.io/government-contracting-resources
 
 Usage:
   npx @intandem/govcon-mcp mcp add                     Auto-configure Claude, Cursor, Windsurf & Antigravity
   npx @intandem/govcon-mcp mcp add --remote            Also register Remote OAuth 2.1 Workspace MCP
-  npx @intandem/govcon-mcp mcp add --api-key <pat>     Configure with Personal Access Token (all 15 tools)
+  npx @intandem/govcon-mcp mcp add --api-key <pat>     Configure with Personal Access Token (all 16 tools)
   npx -y @intandem/govcon-mcp                          Start MCP server over stdio
   node mcp-server/index.mjs --self-test                Run automated JSON-RPC self-test
 
 Environment Variables:
-  INTANDEM_API_KEY=itd_pat_...                         Unlocks 9 live tenant workspace tools over stdio
+  INTANDEM_API_KEY=itd_pat_...                         Unlocks 9 authenticated tenant workspace tools over stdio
 
 Remote Streamable HTTP Endpoints:
-  Public Reference (No Auth):         https://www.getintandem.io/api/mcp
-  Live Company Workspace (OAuth 2.1): https://contracts.getintandem.io/mcp
+  Public Reference + Live SLED Preview (No Auth):      https://www.getintandem.io/api/mcp
+  Live Company Workspace (OAuth 2.1):                  https://contracts.getintandem.io/mcp
 `);
   process.exit(0);
 }
@@ -354,12 +357,49 @@ if (args.includes('--self-test')) {
       method: 'tools/call',
       params: { name: 'check_set_aside_program', arguments: { program: 'sdvosb' } },
     });
+    const callSearchOpps = await executeLocalRpc(core, {
+      jsonrpc: '2.0',
+      id: 8,
+      method: 'tools/call',
+      params: { name: 'search_opportunities', arguments: { query: 'HVAC Dallas, TX', limit: 6 } },
+    });
 
     const publicCount = toolsPublic.result.tools.length;
     const authCount = toolsAuth.result.tools.length;
     const unauthTenantJson = JSON.parse(unauthTenantCall.result.content[0].text);
-    if (publicCount !== 6 || authCount !== 15 || unauthTenantJson.error !== 'authentication_required') {
-      console.error('Self-test assertion failed:', { publicCount, authCount, unauthTenantJson });
+    const searchOppsJson = JSON.parse(callSearchOpps.result.content[0].text);
+
+    const hasRedactedAgencies =
+      Array.isArray(searchOppsJson.opportunities) &&
+      searchOppsJson.opportunities.every(
+        (opp) =>
+          opp.agency_redacted === true &&
+          typeof opp.issuing_agency === 'string' &&
+          opp.issuing_agency.includes('Agency Redacted') &&
+          !('agency' in opp) &&
+          !('source_url' in opp) &&
+          !('notice_id' in opp) &&
+          typeof opp.unlock_url === 'string' &&
+          opp.unlock_url.startsWith('https://contracts.getintandem.io/onboarding') &&
+          opp.unlock_url.includes('utm_source=mcp') &&
+          opp.unlock_url.includes('utm_medium=claude_sled_search')
+      );
+
+    if (
+      publicCount !== 7 ||
+      authCount !== 16 ||
+      unauthTenantJson.error !== 'authentication_required' ||
+      (!searchOppsJson.upstream_unavailable &&
+        (!hasRedactedAgencies || typeof searchOppsJson.total_live_matches !== 'number'))
+    ) {
+      console.error('Self-test assertion failed:', {
+        publicCount,
+        authCount,
+        unauthTenantJson,
+        searchOppsPreviewCount: searchOppsJson.preview_count,
+        totalLiveMatches: searchOppsJson.total_live_matches,
+        hasRedactedAgencies,
+      });
       process.exit(1);
     }
 
@@ -372,6 +412,11 @@ if (args.includes('--self-test')) {
           publicToolsCount: publicCount,
           authenticatedToolsCount: authCount,
           unauthTenantGuard: unauthTenantJson.error,
+          liveSearchTotalMatches: searchOppsJson.total_live_matches ?? null,
+          liveSearchPreviewCount: searchOppsJson.preview_count ?? 0,
+          liveSearchTopTitle: searchOppsJson.opportunities?.[0]?.title ?? null,
+          liveSearchTopAgency: searchOppsJson.opportunities?.[0]?.issuing_agency ?? null,
+          liveSearchUnlockUrl: searchOppsJson.free_account_unlock?.unlock_url ?? searchOppsJson.unlock_url ?? null,
           sampleNaicsCitation: JSON.parse(callNaics.result.content[0].text).naics_detail
             .citation_markdown,
           samplePortalCitation: JSON.parse(callPortal.result.content[0].text).state_portal

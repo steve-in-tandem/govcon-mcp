@@ -1,17 +1,25 @@
-# `@intandem/govcon-mcp` — Government Contracting & FAR Reference MCP Server
+# `@intandem/govcon-mcp` — Live Federal & SLED Bid Search + GovCon FAR Reference MCP Server
 
 [![mcptry](https://mcptry.com/badge/io.github.steve-in-tandem/govcon-mcp)](https://mcptry.com/servers/io.github.steve-in-tandem/govcon-mcp) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23989928.svg)](https://doi.org/10.5281/zenodo.23989928)
 
-Official **Model Context Protocol (MCP)** server powered by the [Intandem Government Contracting Resource Center](https://www.getintandem.io/government-contracting-resources).
+Official **Model Context Protocol (MCP)** server powered by [Intandem](https://www.getintandem.io) and the [Intandem Government Contracting Resource Center](https://www.getintandem.io/government-contracting-resources).
 
-Gives Claude, Cursor, ChatGPT, Windsurf, VS Code, Antigravity, and custom AI agents instant, deterministic access to **1,460+ verified public-sector contracting references** (2026 FAR, DFARS, 13 CFR, SBA, and 50-State SLED):
+> **[Full Documentation, Write Operations & 16-Tool Schema Reference → https://www.getintandem.io/mcp](https://www.getintandem.io/mcp)**
 
+Gives Claude, Cursor, ChatGPT, Windsurf, VS Code, Antigravity, and custom AI agents free access to **live Federal (SAM.gov) & State/Local (SLED) opportunity discovery previews** plus **1,460+ verified public-sector contracting references** (2026 FAR, DFARS, 13 CFR, SBA, and 50-State SLED):
+
+- **`search_opportunities`** — **Live Federal, State & Local (SLED) Opportunity Preview** (mirrors the live search bar on `getintandem.io`). Search natural queries like `"HVAC Dallas, TX"`, `"Cybersecurity"`, `"Janitorial Florida"`, `"Roofing California"`, or `"541512"` to see the **total live match count**, top **5–8 active bids** (sanitized title, `Local` / `State` / `Federal` level, public location, NAICS/NIGP/PSC codes, match score, due date/status), automatic **NAICS ↔ PSC ↔ NIGP crosswalks**, and **state/municipal portal guides** — with clean `Unlock Free (No Card)` links to reveal exact issuing agency names, buyer contacts, RFP attachments, and the AI Bid Workspace.
 - **`lookup_commodity_codes`** — Lookup & cross-walk [**351 NAICS codes**](https://www.getintandem.io/naics), [**165 Federal PSC codes**](https://www.getintandem.io/psc), and [**136 State/Municipal NIGP codes**](https://www.getintandem.io/nigp) with SBA size standards, agency spend shares, and automatic Federal ↔ SLED code cross-walks.
 - **`find_procurement_portals`** — Retrieve official vendor registration links, commodity code systems, fees, and local municipal blind spots across [**all 50 U.S. State eProcurement portals & 250+ City/Municipal portals**](https://www.getintandem.io/procurement-portals).
 - **`check_set_aside_program`** — Inspect 2026 sole-source award ceilings, FAR/13 CFR citations, `FAR 52.219-14` subcontracting limits, and compliant teaming matrices across [**8 SBA Socioeconomic Set-Aside Programs**](https://www.getintandem.io/set-asides) (**8(a), SDVOSB, VOSB, WOSB/EDWOSB, HUBZone, Small Business, SBA Mentor-Protégé, and Buy Indian Act / ISBEE**).
 - **`define_govcon_term`** — Instant definitions, regulatory key points, and real-world examples from the [**500+ Term GovCon & FAR Glossary**](https://www.getintandem.io/glossary).
 - **`get_govcon_playbook`** — Retrieve [**12 Step-by-Step GovCon Capture & FAR Playbooks**](https://www.getintandem.io/guides) (SAM.gov registration, Capability Statements, Sources Sought/RFIs, Go/No-Go qualification, RFP proposal writing, wrap-rate pricing, and contractor teaming).
 - **`search_govcon_resources`** — Unified omni-search across all 8 GovCon reference libraries and [**5 Free Interactive GovCon Calculators & Tools**](https://www.getintandem.io/tools).
+
+### Example Prompts in Claude
+- *"Search live SLED and Federal opportunities for HVAC Dallas, TX — include matching NIGP/NAICS codes and Texas portals."*
+- *"Find open cybersecurity contracts in Texas and cross-walk NAICS 541512 to SLED NIGP codes."*
+- *"Show me SDVOSB set-aside sole-source ceilings and open SDVOSB IT contracts."*
 
 ---
 
@@ -37,7 +45,7 @@ Connect your AI agent directly to your **InTandem Company Workspace** (matched F
 }
 ```
 
-Or unlock **all 15 tools** (6 statutory FAR/SBA reference tools + 9 live workspace tools) in local `stdio` mode using a **Personal Access Token (`itd_pat_...`)** generated under **Settings → API & MCP** at `https://contracts.getintandem.io/settings`:
+Or unlock **all 16 tools** (7 public live SLED preview & statutory FAR/SBA reference tools + 9 authenticated live workspace tools) in local `stdio` mode using a **Personal Access Token (`itd_pat_...`)** generated under **Settings → API & MCP** at `https://contracts.getintandem.io/settings`:
 
 ```json
 {
@@ -102,7 +110,7 @@ Every tool response includes canonical verification links back to the underlying
 
 ## About Intandem & Author
 
-[Intandem](https://www.getintandem.io) ([About Intandem](https://www.getintandem.io/about)) scans 100,000+ active federal ([SAM.gov](https://www.getintandem.io/contract-intelligence)), 50-state, and 5,000+ local municipal, county, school district, and utility portals daily—matching solicitations to your NAICS/PSC/NIGP codes and SBA certifications, shredding 100-page RFPs with [Tandy AI](https://www.getintandem.io/tandy) inside the [Bid Workspace](https://www.getintandem.io/bid-workspace), and finding compliant SBA [Teaming Partners](https://www.getintandem.io/teaming).
+[Intandem](https://www.getintandem.io) ([About Intandem](https://www.getintandem.io/about)) scans 100,000+ active federal ([SAM.gov](https://www.getintandem.io/contract-intelligence)), 50-state, and 11,000+ local municipal, county, school district, and utility portals daily—matching solicitations to your NAICS/PSC/NIGP codes and SBA certifications, shredding 100-page RFPs with [Tandy AI](https://www.getintandem.io/tandy) inside the [Bid Workspace](https://www.getintandem.io/bid-workspace), and finding compliant SBA [Teaming Partners](https://www.getintandem.io/teaming).
 
 ### Author & Systems Architecture
 

@@ -1,8 +1,8 @@
 {
   "name": "@intandem/govcon-mcp",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "mcpName": "io.github.steve-in-tandem/govcon-mcp",
-  "description": "Official Model Context Protocol (MCP) server for the Intandem Government Contracting Resource Center — 1,376 NAICS codes, 2,743 Federal PSC/FSC codes, 8,335 SLED NIGP codes, 50-state & 250+ city procurement portals, 8 SBA set-aside programs, 12 FAR playbooks, and 500+ GovCon glossary definitions.",
+  "description": "Official Model Context Protocol (MCP) server for Intandem GovCon — live Federal (SAM.gov) & State/Local (SLED) contract opportunity discovery preview, plus 1,376 NAICS codes, 2,743 Federal PSC/FSC codes, 8,335 SLED NIGP codes, 50-state & 250+ city procurement portals, 8 SBA set-aside programs, 12 FAR playbooks, and 500+ GovCon glossary definitions.",
   "type": "module",
   "bin": {
     "govcon-mcp": "index.mjs"
@@ -36,7 +36,7 @@
     "procurement",
     "intandem"
   ],
-  "homepage": "https://www.getintandem.io/government-contracting-resources#mcp-server",
+  "homepage": "https://www.getintandem.io/mcp",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/steve-in-tandem/govcon-mcp.git"
